@@ -18,6 +18,4 @@ bin/
 *.dylib
 *.dll
 
-docs/
-
 generar_casco.py
