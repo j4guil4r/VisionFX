@@ -19,3 +19,5 @@ bin/
 *.dll
 
 docs/
+
+generar_casco.py

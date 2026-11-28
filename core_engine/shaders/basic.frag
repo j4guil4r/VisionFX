@@ -64,15 +64,30 @@ void main() {
             FragColor = vec4(clamp(result, 0.0, 1.0), 1.0);
         }
     } else if (u_RenderMode == 2) {
-        // Modo 3: Cyberpunk / Holograma (Fresnel + Scanlines)
+        // Modo 3: Cyberpunk / Holograma (Fresnel + Micro-Scanlines)
+        if (!gl_FrontFacing) discard;
+
         float fresnel = pow(oneMinusNdotV, 3.0);
-        vec3 baseHolo = vec3(0.0, 0.85, 1.0);
-        vec3 surgeHolo = mix(vec3(1.0, 0.15, 0.85), vec3(0.0, 1.0, 0.95), surgeBands);
+        float NdotL = max(dot(N, L), 0.0);
+        float luma = dot(objectColor, vec3(0.299, 0.587, 0.114));
+
+        // Cian eléctrico saturado (sin blanquear) + magenta en sobrecarga
+        vec3 baseHolo = mix(vec3(0.0, 0.55, 0.95), vec3(0.05, 0.95, 1.0), fresnel);
+        vec3 surgeHolo = mix(vec3(1.0, 0.10, 0.80), vec3(0.0, 1.0, 0.95), surgeBands);
         vec3 holoColor = mix(baseHolo, surgeHolo, surge);
-        float speed = mix(5.0, 22.0, surge);
-        float scanline = 0.5 + 0.5 * sin(gl_FragCoord.y * 0.4 + u_Time * speed);
-        float alpha = clamp(fresnel * 0.9 + 0.1 + surge * 0.25, 0.0, 1.0);
-        FragColor = vec4(holoColor * (fresnel + 0.2 + surge * 0.45 * surgePulse) * scanline, alpha);
+
+        // Micro-scanlines finas + barrido vertical suave
+        float speed = mix(4.0, 18.0, surge);
+        float scanline = 0.80 + 0.20 * sin(gl_FragCoord.y * 1.6 + u_Time * speed);
+        float sweep = pow(0.5 + 0.5 * sin(FragPos.y * 0.06 - u_Time * 3.5), 8.0) * 0.45;
+
+        // Volumen 3D: centro translúcido con detalle, bordes neón intensos
+        float shade = (0.35 + 0.65 * NdotL) * mix(0.08, 0.35, luma);
+        float glow = fresnel * 1.45 + shade + sweep + surge * 0.55 * surgePulse;
+
+        vec3 color = holoColor * glow * scanline;
+        float alpha = clamp((fresnel * 0.85 + shade * 0.45 + sweep * 0.35 + surge * 0.25) * scanline, 0.04, 0.88);
+        FragColor = vec4(clamp(color, 0.0, 1.0), alpha);
     } else {
         // Modo 1 (u_RenderMode == 0): Realista con Tone Mapping suave y Alto Reflejo
         vec3 ambient = max(ambientColor, vec3(0.16)) * objectColor;
